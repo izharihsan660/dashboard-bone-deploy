@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workshop Mesin — NTB Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js"></script>
+<!-- SheetJS untuk export Excel -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#eef1f5; --card:#fff; --ink:#1a202c; --muted:#718096; --border:#e2e8f0;
+  --amber:#d97706; --amber-dark:#b45309; --amber-bg:#fef3c7;
+  --blue:#2563eb; --blue-bg:#dbeafe;
+  --red:#dc2626; --red-bg:#fee2e2;
+  --green:#16a34a; --green-bg:#dcfce7;
+  --slate:#64748b; --slate-bg:#f1f5f9;
+  --navy:#1e3a5f; --navy-dark:#132741;
+  --shadow:0 1px 3px rgba(0,0,0,.07),0 2px 8px rgba(0,0,0,.04);
+  --shadow-md:0 4px 16px rgba(0,0,0,.1);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:14px;}
+
+/* AUTH BAR */
+#authBar{background:#111827;color:#e5e7eb;font-size:12.5px;padding:7px 24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+#authBar .ab-name{font-weight:600;color:#fff;}
+#authBar .ab-status{display:flex;align-items:center;gap:5px;}
+#authBar .dot-ok{width:7px;height:7px;border-radius:50%;background:#22c55e;display:inline-block;}
+#authBar .spacer{flex:1;}
+#authBar button{border:1px solid #374151;background:transparent;color:#9ca3af;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;}
+#authBar button:hover{background:#374151;color:#fff;}
+#authBar button.sync-btn{border-color:var(--amber);color:#fbbf24;}
+#syncSpinner{display:none;}
+
+/* PAGE HEADER */
+.page-header{background:linear-gradient(135deg,var(--navy) 0%,var(--navy-dark) 100%);color:#fff;padding:18px 28px 16px;}
+.page-header .hdr-row{display:flex;align-items:center;gap:12px;}
+.page-header h1{font-size:20px;font-weight:800;letter-spacing:-.02em;}
+.page-header .hdr-badge{background:var(--amber);color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:3px 9px;}
+.page-header .hdr-sub{color:#93c5fd;font-size:12.5px;margin-top:5px;}
+
+.app{max-width:1460px;margin:0 auto;padding:20px 24px 60px;}
+
+/* STATS */
+.stats-row{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:12px;}
+.finance-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);}
+.stat-card .s-label{font-size:11px;letter-spacing:.04em;color:var(--muted);text-transform:uppercase;font-weight:600;}
+.stat-card .s-value{font-size:26px;font-weight:800;margin-top:4px;line-height:1;}
+.stat-card .s-value.sm{font-size:17px;margin-top:6px;}
+.sc-antrian .s-value{color:var(--slate);}
+.sc-kerja .s-value{color:var(--blue);}
+.sc-tunggu .s-value{color:var(--red);}
+.sc-selesai .s-value{color:var(--green);}
+.sc-rev .s-value{color:var(--green);}
+.sc-pot .s-value{color:var(--amber-dark);}
+.sc-lunas .s-value{color:var(--green);}
+
+/* TOOLBAR */
+.toolbar{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;}
+.toolbar select,.toolbar input[type="text"]{border:1px solid var(--border);background:var(--card);border-radius:9px;padding:9px 12px;font-size:13.5px;color:var(--ink);}
+.toolbar input[type="text"]{min-width:210px;}
+.spacer{flex:1;}
+.btn{border:none;border-radius:9px;padding:9px 16px;font-size:13.5px;font-weight:700;cursor:pointer;}
+.btn-primary{background:var(--amber);color:#fff;}
+.btn-primary:hover{background:var(--amber-dark);}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--ink);}
+.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--border);border-radius:9px;padding:3px;}
+.tabs button{border:none;background:transparent;padding:7px 14px;border-radius:7px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;}
+.tabs button.active{background:var(--navy);color:#fff;}
+
+/* BOARD */
+.board{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;align-items:start;}
+.col-head{display:flex;align-items:center;gap:8px;padding:8px 4px 12px;font-weight:700;font-size:14px;}
+.col-head .col-count{margin-left:auto;background:var(--card);border:1px solid var(--border);border-radius:999px;font-size:12px;padding:2px 9px;color:var(--muted);font-weight:700;}
+.sdot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+.sdot.antrian{background:var(--slate);}
+.sdot.kerja{background:var(--blue);}
+.sdot.tunggu{background:var(--red);}
+.sdot.selesai{background:var(--green);}
+.cards{display:flex;flex-direction:column;gap:10px;min-height:40px;}
+.empty-col{color:var(--muted);font-size:12.5px;text-align:center;padding:20px 6px;border:1.5px dashed var(--border);border-radius:10px;}
+
+/* CARD */
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:13px 14px;box-shadow:var(--shadow);cursor:pointer;border-left:4px solid var(--slate);transition:box-shadow .15s,transform .1s;}
+.card:hover{box-shadow:var(--shadow-md);transform:translateY(-1px);}
+.card.c-kerja{border-left-color:var(--blue);}
+.card.c-tunggu{border-left-color:var(--red);}
+.card.c-selesai{border-left-color:var(--green);}
+.c-plate{font-weight:800;font-size:15px;letter-spacing:.02em;}
+.c-owner{font-weight:600;margin-top:2px;font-size:13.5px;}
+.c-vehicle{color:var(--muted);font-size:12px;margin-top:1px;}
+.c-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+.c-badges{display:flex;flex-direction:column;align-items:flex-end;gap:4px;}
+.badge-late{background:var(--red-bg);color:var(--red);font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;}
+.badge-tipe{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;}
+.badge-tipe.berkala{background:var(--blue-bg);color:#1d4ed8;}
+.badge-tipe.insidental{background:var(--amber-bg);color:var(--amber-dark);}
+.badge-asu{background:#f3e8ff;color:#7e22ce;font-size:11px;font-weight:600;border-radius:6px;padding:2px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+.chip{background:var(--slate-bg);border-radius:6px;font-size:11.5px;padding:3px 8px;color:#475569;font-weight:600;}
+.chip.lunas{background:var(--green-bg);color:var(--green);}
+.chip.dp{background:var(--amber-bg);color:var(--amber-dark);}
+.chip.belum{background:var(--red-bg);color:var(--red);}
+.c-meta{margin-top:8px;display:flex;flex-direction:column;gap:4px;}
+.c-meta-row{font-size:12.5px;color:#4b5563;display:flex;align-items:flex-start;gap:5px;}
+.c-meta-row .ico{opacity:.7;flex-shrink:0;margin-top:1px;}
+.c-keluhan{margin-top:6px;font-size:12px;color:var(--muted);font-style:italic;line-height:1.4;}
+.c-price{margin-top:8px;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:space-between;}
+.c-note{margin-top:5px;font-size:11.5px;color:var(--muted);font-style:italic;line-height:1.35;}
+.c-actions{display:flex;gap:6px;margin-top:10px;}
+.c-actions button{flex:1;border:none;border-radius:8px;padding:8px 4px;font-size:12px;font-weight:700;cursor:pointer;}
+.ca-go{background:var(--green-bg);color:var(--green);}
+.ca-wait{background:var(--amber-bg);color:var(--amber-dark);}
+.ca-back{background:var(--red-bg);color:var(--red);}
+.ca-edit{background:var(--slate-bg);color:#475569;flex:0 0 36px;}
+.ca-del{background:var(--red-bg);color:var(--red);flex:0 0 36px;}
+
+/* MODAL */
+.overlay{position:fixed;inset:0;background:rgba(10,15,35,.55);display:none;align-items:flex-start;justify-content:center;padding:20px;z-index:50;overflow-y:auto;}
+.overlay.open{display:flex;}
+.modal{background:#fff;border-radius:16px;max-width:740px;width:100%;margin:auto;padding:26px 28px 24px;box-shadow:var(--shadow-md);}
+.modal h2{font-size:18px;font-weight:800;margin-bottom:3px;}
+.modal .m-sub{color:var(--muted);font-size:12.5px;margin-bottom:18px;}
+.m-section{margin-bottom:18px;}
+.m-sec-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--navy);margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid var(--amber);}
+.field{margin-bottom:12px;}
+.field label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:5px;}
+.field input,.field select,.field textarea{width:100%;border:1px solid var(--border);border-radius:8px;padding:9px 10px;font-size:13.5px;font-family:inherit;color:var(--ink);background:#fff;}
+.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--amber);border-color:transparent;}
+.field textarea{min-height:60px;resize:vertical;}
+.field .hint{font-size:11px;color:var(--muted);margin-top:3px;}
+.field .autocalc{font-size:11px;color:var(--green);margin-top:3px;font-weight:600;}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 14px;}
+.chip-toggle{display:flex;flex-wrap:wrap;gap:6px;}
+.chip-toggle button{border:1px solid var(--border);background:var(--card);border-radius:7px;padding:5px 11px;font-size:12.5px;font-weight:600;cursor:pointer;color:#475569;}
+.chip-toggle button.sel{background:var(--amber);border-color:var(--amber);color:#fff;}
+.modal-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border);}
+
+/* RECAP */
+.ref-wrap{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.ref-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:var(--shadow);}
+.ref-card h3{margin:0 0 4px;font-size:14.5px;font-weight:700;}
+.ref-card .rsub{color:var(--muted);font-size:12px;margin-bottom:10px;}
+table.rtable{width:100%;border-collapse:collapse;font-size:12.5px;}
+table.rtable th{text-align:left;color:var(--muted);font-weight:600;border-bottom:1px solid var(--border);padding:5px 4px;}
+table.rtable td{padding:5px 4px;border-bottom:1px solid #f8fafc;}
+table.rtable td.num{text-align:right;}
+.rtotal{font-weight:700;}
+
+/* MEK TAB */
+.mek-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+.mek-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:var(--shadow);}
+.mek-name{font-weight:800;font-size:15px;margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+.mek-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;}
+.mek-stat{text-align:center;background:var(--slate-bg);border-radius:8px;padding:8px 4px;}
+.mek-stat .sv{font-size:18px;font-weight:800;}
+.mek-stat .sl{font-size:11px;color:var(--muted);}
+.mek-tags{display:flex;flex-wrap:wrap;gap:4px;}
+.mek-tags span{font-size:11.5px;background:var(--amber-bg);color:var(--amber-dark);border-radius:5px;padding:2px 7px;font-weight:600;}
+
+/* LOGIN / SETUP OVERLAYS */
+.full-overlay{position:fixed;inset:0;background:rgba(10,15,35,.8);display:none;align-items:center;justify-content:center;z-index:100;padding:20px;}
+.full-overlay.open{display:flex;}
+.center-card{background:#fff;border-radius:16px;max-width:560px;width:100%;padding:36px;box-shadow:0 24px 80px rgba(0,0,0,.25);}
+.center-card h2{margin:0 0 8px;font-size:21px;font-weight:800;}
+.center-card p{color:var(--muted);font-size:13.5px;margin:0 0 20px;line-height:1.6;}
+.ms-btn{width:100%;background:#0078d4;color:#fff;border:none;border-radius:10px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;}
+.ms-btn:hover{background:#006bc1;}
+.setup-step{display:none;}.setup-step.active{display:block;}
+.step-indicator{display:flex;gap:6px;margin-bottom:20px;}
+.step-dot{width:8px;height:8px;border-radius:50%;background:var(--border);}
+.step-dot.done{background:var(--amber);}
+.setup-nav{display:flex;gap:8px;margin-top:20px;}
+.col-list{max-height:260px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;}
+.col-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 10px;border-bottom:1px solid var(--border);align-items:center;}
+.col-row:last-child{border-bottom:none;}
+.col-row .cl{font-size:12.5px;font-weight:600;}
+.col-row select{font-size:12px;border:1px solid var(--border);border-radius:6px;padding:4px 6px;}
+.note-box{background:var(--amber-bg);color:var(--amber-dark);border-radius:9px;padding:10px 12px;font-size:12px;margin-bottom:12px;line-height:1.5;}
+
+#toast{position:fixed;bottom:24px;right:24px;background:#1e293b;color:#fff;padding:12px 18px;border-radius:10px;font-size:13px;display:none;z-index:200;max-width:400px;line-height:1.5;}
+#toast.err{background:var(--red);}
+#toast.ok{background:var(--green);}
+
+@media(max-width:1100px){.stats-row{grid-template-columns:repeat(3,1fr);}.board{grid-template-columns:1fr 1fr;}.mek-grid{grid-template-columns:1fr 1fr;}}
+@media(max-width:700px){.stats-row{grid-template-columns:1fr 1fr;}.finance-row{grid-template-columns:1fr;}.board{grid-template-columns:1fr;}.ref-wrap{grid-template-columns:1fr;}.mek-grid{grid-template-columns:1fr;}.g2,.g3{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<!-- AUTH BAR -->
+<div id="authBar" style="display:none;">
+  <span>🔧 NTB / Workshop Mesin</span>
+  <span class="ab-status"><span class="dot-ok"></span> SharePoint Terhubung</span>
+  <span class="ab-name" id="abUserName">—</span>
+  <span id="abLastSync" style="color:#6b7280;font-size:11.5px;"></span>
+  <span class="spacer"></span>
+  <button class="sync-btn" onclick="exportExcel()" title="Export ke Excel">📥 Excel</button>
+  <button class="sync-btn" onclick="manualSync()">⟳ Sync<span id="syncSpinner">…</span></button>
+  <button onclick="openSetupModal()">⚙ Pengaturan</button>
+  <button onclick="doLogout()">Keluar</button>
+</div>
+
+<!-- PAGE HEADER -->
+<div class="page-header" id="appHeader" style="display:none;">
+  <div class="hdr-row">
+    <h1>🔧 Workshop Mesin — Nusantara</h1>
+    <span class="hdr-badge">NTB / WS</span>
+  </div>
+  <div class="hdr-sub">Papan manajemen unit servis mesin · data real-time dari SharePoint</div>
+</div>
+
+<!-- LOGIN OVERLAY -->
+<div class="full-overlay" id="loginOverlay">
+  <div class="center-card">
+    <h2>🔐 Masuk dengan Microsoft 365</h2>
+    <p>Dashboard Workshop terhubung ke SharePoint Nusantara Operations. Masuk dengan akun Microsoft 365 Anda untuk mengakses data servis.</p>
+    <button class="ms-btn" onclick="doLogin()">
+      <svg width="20" height="20" viewBox="0 0 21 21"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>
+      Masuk dengan Microsoft 365
+    </button>
+    <p style="margin-top:14px;font-size:12px;text-align:center;">Belum dikonfigurasi? <a href="#" onclick="openSetupModal();document.getElementById('loginOverlay').classList.remove('open')" style="color:var(--amber);">Buka Pengaturan ›</a></p>
+  </div>
+</div>
+
+<!-- SETUP WIZARD -->
+<div class="full-overlay" id="setupOverlay">
+  <div class="center-card" style="max-width:640px;">
+    <h2>⚙ Pengaturan Koneksi SharePoint</h2>
+    <div class="step-indicator">
+      <div class="step-dot done" id="sd0"></div><div class="step-dot" id="sd1"></div><div class="step-dot" id="sd2"></div>
+    </div>
+    <div class="setup-step active" id="step0">
+      <p><strong>Langkah 1 dari 3:</strong> Masukkan kredensial Azure AD App Registration.</p>
+      <div class="field"><label>Tenant ID</label><input id="s_tenantId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></div>
+      <div class="field"><label>Client ID</label><input id="s_clientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></div>
+      <div class="field"><label>Redirect URI (salin ke Azure App Registration)</label><input id="s_redirectUri" readonly style="background:#f8fafc;font-size:12px;"></div>
+      <div class="setup-nav"><button class="btn btn-ghost" onclick="closeSetupModal()">Batal</button><span style="flex:1"></span><button class="btn btn-primary" onclick="setupNext(0)">Lanjut →</button></div>
+    </div>
+    <div class="setup-step" id="step1">
+      <p><strong>Langkah 2 dari 3:</strong> Konfirmasi koneksi SharePoint.</p>
+      <div class="field"><label>SharePoint Site URL</label><input id="s_siteUrl" value="https://nusantaraabadijayaa.sharepoint.com/sites/NusantaraOperations"></div>
+      <div class="field"><label>Nama SharePoint List</label><input id="s_listName" value="NTB Workshop"><div class="hint">Sesuaikan dengan nama list yang Anda buat di SharePoint</div></div>
+      <div class="setup-nav"><button class="btn btn-ghost" onclick="setupPrev(1)">← Kembali</button><span style="flex:1"></span><button class="btn btn-primary" onclick="setupNext(1)">Lanjut →</button></div>
+    </div>
+    <div class="setup-step" id="step2">
+      <p><strong>Langkah 3 dari 3:</strong> Cocokkan kolom SharePoint. <small style="color:var(--muted);">List Settings → klik nama kolom → lihat Field= di URL</small></p>
+      <div class="note-box">💡 Klik "Deteksi Otomatis" setelah login untuk mengambil kolom dari SharePoint.</div>
+      <div class="col-list" id="colMapList"></div>
+      <div class="setup-nav" style="margin-top:12px;">
+        <button class="btn btn-ghost" onclick="setupPrev(2)">← Kembali</button><span style="flex:1"></span>
+        <button class="btn btn-ghost" id="detectColBtn" onclick="detectColumns()" style="border-color:var(--amber);color:var(--amber);">🔍 Deteksi Otomatis</button>
+        <button class="btn btn-primary" onclick="saveSetup()">💾 Simpan & Mulai</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="app" id="appContent" style="opacity:.3;pointer-events:none;">
+  <div class="stats-row" id="statsRow"></div>
+  <div class="finance-row" id="financeRow"></div>
+
+  <div class="toolbar">
+    <div class="tabs">
+      <button id="tabBoard" class="active" onclick="switchTab('board')">📋 Papan Kerja</button>
+      <button id="tabRecap" onclick="switchTab('recap')">📊 Rekap Bulanan</button>
+      <button id="tabMek" onclick="switchTab('mek')">👨‍🔧 Mekanik</button>
+    </div>
+    <select id="filterMekanik" onchange="render()"></select>
+    <select id="filterTipe" onchange="render()">
+      <option value="">Semua tipe</option><option>Berkala</option><option>Insidental</option>
+    </select>
+    <select id="filterJenis" onchange="render()"></select>
+    <input type="text" id="filterSearch" placeholder="🔍 Cari polisi / nama / kendaraan..." oninput="render()">
+    <div class="spacer"></div>
+    <button class="btn btn-primary" onclick="openAddModal()">+ Tambah Unit</button>
+  </div>
+
+  <!-- BOARD VIEW -->
+  <div id="boardView"><div class="board" id="board"></div></div>
+
+  <!-- RECAP VIEW -->
+  <div id="recapView" style="display:none;">
+    <div class="toolbar" style="margin-bottom:14px;"><select id="recapMonth" onchange="renderRecap()"></select></div>
+    <div class="stats-row" id="recapStats" style="grid-template-columns:repeat(4,1fr);"></div>
+    <div class="finance-row" id="recapFinance" style="margin-bottom:20px;"></div>
+    <div class="ref-wrap">
+      <div class="ref-card"><h3>Per Jenis Servis</h3><div class="rsub">Jumlah unit per jenis servis bulan ini</div><table class="rtable" id="recapServisTable"></table></div>
+      <div class="ref-card"><h3>Per Mekanik PJ</h3><div class="rsub">Unit ditangani & total biaya unit selesai</div><table class="rtable" id="recapMekanikTable"></table></div>
+    </div>
+  </div>
+
+  <!-- MEK VIEW -->
+  <div id="mekView" style="display:none;"><div class="mek-grid" id="mekGrid"></div></div>
+</div>
+
+<!-- UNIT MODAL -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modalTitle">Tambah Unit Servis</h2>
+    <div class="m-sub" id="modalSub"></div>
+
+    <div class="m-section">
+      <div class="m-sec-title">🚗 Data Kendaraan</div>
+      <div class="g3">
+        <div class="field"><label>No Polisi *</label><input id="f_noPolisi" placeholder="cth. B 1234 ABC"></div>
+        <div class="field"><label>Nama Pemilik *</label><input id="f_namaPemilik"></div>
+        <div class="field"><label>No HP</label><input id="f_noHp" placeholder="cth. 0812-xxxx-xxxx"></div>
+      </div>
+      <div class="g3">
+        <div class="field"><label>Jenis Kendaraan</label><input id="f_jenisKendaraan" placeholder="cth. Toyota Avanza"></div>
+        <div class="field"><label>KM Kendaraan</label><input type="number" id="f_kmKendaraan" placeholder="cth. 87450"></div>
+        <div class="field"><label>Tipe Servis</label><select id="f_tipeServis"><option>Berkala</option><option>Insidental</option></select></div>
+      </div>
+    </div>
+
+    <div class="m-section">
+      <div class="m-sec-title">🔧 Servis & Diagnosa</div>
+      <div class="field"><label>Jenis Servis (bisa lebih dari satu)</label><div class="chip-toggle" id="f_jenisServisChips"></div></div>
+      <div class="g2">
+        <div class="field"><label>Keluhan Customer</label><textarea id="f_keluhanCustomer" placeholder="Keluhan yang disampaikan..."></textarea></div>
+        <div class="field"><label>Hasil Diagnosa</label><textarea id="f_hasilDiagnosa" placeholder="Hasil pemeriksaan mekanik..."></textarea></div>
+      </div>
+      <div class="field"><label>Part Dibutuhkan</label><textarea id="f_partDibutuhkan" placeholder="Daftar sparepart/part yang dibutuhkan..."></textarea></div>
+    </div>
+
+    <div class="m-section">
+      <div class="m-sec-title">👨‍🔧 Penugasan & Waktu</div>
+      <div class="g2">
+        <div class="field"><label>Mekanik PJ</label><input id="f_mekanikPJ" list="mekanikList" placeholder="cth. Andi Wijaya"><datalist id="mekanikList"></datalist></div>
+        <div class="field"><label>Est. Waktu Pengerjaan</label><input id="f_estWaktu" placeholder="cth. 3-4 jam atau 2 hari"></div>
+      </div>
+      <div class="g3">
+        <div class="field"><label>Tgl Masuk</label><input type="date" id="f_tglMasuk"></div>
+        <div class="field"><label>Est. Selesai</label><input type="date" id="f_estSelesai"></div>
+        <div class="field"><label>Status</label><select id="f_status"><option>Antrian</option><option>Dikerjakan</option><option>Menunggu Part</option><option>Selesai</option></select></div>
+      </div>
+    </div>
+
+    <div class="m-section">
+      <div class="m-sec-title">👤 Customer & Asuransi</div>
+      <div class="g3">
+        <div class="field"><label>Tipe Customer</label><select id="f_tipeCustomer" onchange="toggleAsuransi()"><option>Umum</option><option>Asuransi</option></select></div>
+        <div class="field" id="asuransiField"><label>Nama Asuransi</label><input id="f_namaAsuransi" list="asuransiList" placeholder="cth. Adira Insurance"><datalist id="asuransiList"></datalist></div>
+        <div class="field" id="klaimField"><label>No Klaim</label><input id="f_noKlaim" placeholder="cth. ADR-2024-009871"></div>
+      </div>
+    </div>
+
+    <div class="m-section">
+      <div class="m-sec-title">💰 Biaya & Pembayaran</div>
+      <div class="g3">
+        <div class="field"><label>Biaya Jasa (Rp)</label><input type="number" id="f_biayaJasa" placeholder="cth. 500000" oninput="calcTotal()"></div>
+        <div class="field"><label>Biaya Part (Rp)</label><input type="number" id="f_biayaPart" placeholder="cth. 350000" oninput="calcTotal()"></div>
+        <div class="field"><label>Total Biaya (Rp)</label><input type="number" id="f_totalBiaya"><div class="autocalc">✦ Otomatis = Jasa + Part</div></div>
+      </div>
+      <div class="field" style="max-width:200px;"><label>Status Bayar</label><select id="f_statusBayar"><option>Belum Bayar</option><option>DP</option><option>Lunas</option></select></div>
+    </div>
+
+    <div class="m-section">
+      <div class="m-sec-title">📅 Timeline Aktual & Catatan</div>
+      <div class="g2">
+        <div class="field"><label>Tgl Mulai Kerja</label><input type="date" id="f_tglMulaiKerja"></div>
+        <div class="field"><label>Tgl Selesai Aktual</label><input type="date" id="f_tglSelesaiAktual"></div>
+      </div>
+      <div class="field"><label>Catatan</label><textarea id="f_catatan" placeholder="Catatan tambahan..."></textarea></div>
+    </div>
+
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal()">Batal</button>
+      <button class="btn btn-primary" onclick="saveUnit()">💾 Simpan ke SharePoint</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════
+   FIELD META & CONFIG
+   ══════════════════════════════════════════════════════ */
+const FIELD_META=[
+  {key:'wsId',           label:'WS ID (WS-001)',      default:'WsID'},
+  {key:'noPolisi',       label:'No Polisi',            default:'NoPolisi'},
+  {key:'namaPemilik',    label:'Nama Pemilik',         default:'NamaPemilik'},
+  {key:'noHp',           label:'No HP',                default:'NoHP'},
+  {key:'jenisKendaraan', label:'Jenis Kendaraan',      default:'JenisKendaraan'},
+  {key:'kmKendaraan',    label:'KM Kendaraan',         default:'KmKendaraan'},
+  {key:'tipeServis',     label:'Tipe Servis',          default:'TipeServis'},
+  {key:'jenisServis',    label:'Jenis Servis',         default:'JenisServis'},
+  {key:'keluhanCustomer',label:'Keluhan Customer',     default:'KeluhanCustomer'},
+  {key:'hasilDiagnosa',  label:'Hasil Diagnosa',       default:'HasilDiagnosa'},
+  {key:'mekanikPJ',      label:'Mekanik PJ',           default:'MekanikPJ'},
+  {key:'tglMasuk',       label:'Tgl Masuk',            default:'TglMasuk'},
+  {key:'estSelesai',     label:'Est. Selesai',         default:'EstSelesai'},
+  {key:'estWaktu',       label:'Est. Waktu',           default:'EstWaktu'},
+  {key:'partDibutuhkan', label:'Part Dibutuhkan',      default:'PartDibutuhkan'},
+  {key:'tipeCustomer',   label:'Tipe Customer',        default:'TipeCustomer'},
+  {key:'namaAsuransi',   label:'Nama Asuransi',        default:'NamaAsuransi'},
+  {key:'noKlaim',        label:'No Klaim',             default:'NoKlaim'},
+  {key:'status',         label:'Status',               default:'Status0'},
+  {key:'biayaJasa',      label:'Biaya Jasa (Rp)',      default:'BiayaJasa'},
+  {key:'biayaPart',      label:'Biaya Part (Rp)',      default:'BiayaPart'},
+  {key:'totalBiaya',     label:'Total Biaya (Rp)',     default:'TotalBiaya'},
+  {key:'statusBayar',    label:'Status Bayar',         default:'StatusBayar'},
+  {key:'tglMulaiKerja',  label:'Tgl Mulai Kerja',     default:'TglMulaiKerja'},
+  {key:'tglSelesaiAktual',label:'Tgl Selesai Aktual', default:'TglSelesaiAktual'},
+  {key:'catatan',        label:'Catatan',              default:'Catatan'},
+];
+
+const HARDCODED_TENANT_ID='e7a3e72f-c161-4505-9428-3208113f3e4a';
+const HARDCODED_CLIENT_ID='d79445ad-a755-417d-b1b1-3db05bf9f2e4';
+const LS='ws-';
+
+function loadConfig(){
+  const c={
+    tenantId:localStorage.getItem(LS+'tenantId')||HARDCODED_TENANT_ID,
+    clientId:localStorage.getItem(LS+'clientId')||HARDCODED_CLIENT_ID,
+    siteUrl: localStorage.getItem(LS+'siteUrl') ||'https://nusantaraabadijayaa.sharepoint.com/sites/NusantaraOperations',
+    listName:localStorage.getItem(LS+'listName')||'NTB Workshop',
+    col:{}
+  };
+  FIELD_META.forEach(f=>{ c.col[f.key]=localStorage.getItem(LS+'col-'+f.key)||f.default; });
+  return c;
+}
+let CFG=loadConfig();
+
+/* ══════════════════════════════════════════════════════
+   MSAL + GRAPH
+   ══════════════════════════════════════════════════════ */
+const GRAPH_BASE='https://graph.microsoft.com/v1.0';
+let msalApp=null,accessToken=null,currentUser=null;
+let spSiteId=null,spListId=null;
+
+async function initMsal(){
+  if(!CFG.tenantId||!CFG.clientId){openSetupModal();return;}
+  const cfg={auth:{clientId:CFG.clientId,authority:`https://login.microsoftonline.com/${CFG.tenantId}`,redirectUri:window.location.href.split('?')[0].split('#')[0]},cache:{cacheLocation:'localStorage',storeAuthStateInCookie:true}};
+  msalApp=new msal.PublicClientApplication(cfg);
+  await msalApp.initialize();
+  const resp=await msalApp.handleRedirectPromise();
+  if(resp){currentUser=resp.account;accessToken=resp.accessToken;await onAuthenticated();}
+  else{
+    const accounts=msalApp.getAllAccounts();
+    if(accounts.length>0){currentUser=accounts[0];await silentToken();await onAuthenticated();}
+    else{document.getElementById('loginOverlay').classList.add('open');}
+  }
+}
+async function silentToken(){
+  try{const r=await msalApp.acquireTokenSilent({scopes:['https://graph.microsoft.com/Sites.ReadWrite.All'],account:currentUser});accessToken=r.accessToken;}
+  catch(e){if(e instanceof msal.InteractionRequiredAuthError)await msalApp.acquireTokenRedirect({scopes:['https://graph.microsoft.com/Sites.ReadWrite.All']});else throw e;}
+}
+function doLogin(){
+  if(!CFG.tenantId||!CFG.clientId){CFG.tenantId=HARDCODED_TENANT_ID;CFG.clientId=HARDCODED_CLIENT_ID;}
+  msalApp.loginRedirect({scopes:['https://graph.microsoft.com/Sites.ReadWrite.All']});
+}
+function doLogout(){if(msalApp)msalApp.logoutRedirect();}
+async function onAuthenticated(){
+  document.getElementById('loginOverlay').classList.remove('open');
+  document.getElementById('authBar').style.display='flex';
+  document.getElementById('appHeader').style.display='block';
+  document.getElementById('abUserName').textContent=currentUser.name||currentUser.username;
+  document.getElementById('appContent').style.opacity='1';
+  document.getElementById('appContent').style.pointerEvents='auto';
+  await loadUnits();
+}
+
+async function gFetch(path,opts={}){
+  if(currentUser) await silentToken().catch(()=>{});
+  const headers={'Authorization':`Bearer ${accessToken}`,'Content-Type':'application/json',...(opts.headers||{})};
+  const r=await fetch(`${GRAPH_BASE}${path}`,{...opts,headers});
+  if(!r.ok){const txt=await r.text();throw new Error(`Graph ${opts.method||'GET'} ${path} → ${r.status}: ${txt.slice(0,250)}`);}
+  if(r.status===204)return null;
+  return r.json();
+}
+
+async function ensureSpIds(){
+  if(spSiteId&&spListId)return;
+  const siteHost=CFG.siteUrl.replace('https://','').split('/')[0];
+  const sitePath=CFG.siteUrl.split(siteHost)[1];
+  const site=await gFetch(`/sites/${siteHost}:${sitePath}`);
+  spSiteId=site.id;
+  let allLists=[],url=`/sites/${spSiteId}/lists?$select=id,displayName,name&$top=100`;
+  while(url){const p=await gFetch(url);allLists=allLists.concat(p.value||[]);url=p['@odata.nextLink']?p['@odata.nextLink'].replace('https://graph.microsoft.com/v1.0',''):null;}
+  const norm=s=>s.replace(/\s+/g,' ').trim().toLowerCase();
+  const target=CFG.listName;
+  const found=
+    allLists.find(l=>l.displayName===target)||
+    allLists.find(l=>l.displayName.trim()===target.trim())||
+    allLists.find(l=>norm(l.displayName)===norm(target))||
+    allLists.find(l=>norm(l.displayName).includes('workshop')&&norm(l.displayName).includes('ntb'))||
+    allLists.find(l=>norm(l.displayName).includes('workshop'));
+  if(!found){
+    const names=allLists.filter(l=>!['Site Pages','Documents','Style Library','Form Templates','Site Assets'].includes(l.displayName)).map(l=>`"${l.displayName}"`).join(', ');
+    throw new Error(`List "${CFG.listName}" tidak ditemukan.\n\nList tersedia: ${names||'(tidak ada)'}\n\nBuka ⚙ Pengaturan dan sesuaikan nama list.`);
+  }
+  if(found.displayName!==CFG.listName){CFG.listName=found.displayName;localStorage.setItem(LS+'listName',found.displayName);}
+  spListId=found.id;
+}
+
+async function spGetAllItems(){
+  await ensureSpIds();
+  const sel=Object.values(CFG.col).join(',');
+  let url=`/sites/${spSiteId}/lists/${spListId}/items?expand=fields($select=${sel},id)&$top=999`,items=[];
+  while(url){const d=await gFetch(url);items=items.concat(d.value||[]);url=d['@odata.nextLink']?d['@odata.nextLink'].replace(GRAPH_BASE,''):null;}
+  return items;
+}
+async function spCreateItem(localData){
+  await ensureSpIds();
+  const fields=localToSp(localData);
+  fields[CFG.col.wsId]=nextId();
+  return gFetch(`/sites/${spSiteId}/lists/${spListId}/items`,{method:'POST',body:JSON.stringify({fields})});
+}
+async function spUpdateItem(spId,localData){
+  await ensureSpIds();
+  const fields=localToSp(localData);
+  try{await gFetch(`/sites/${spSiteId}/lists/${spListId}/items/${spId}/fields`,{method:'PATCH',body:JSON.stringify(fields)});}
+  catch(e){
+    if(e.message&&e.message.includes('not recognized')&&e.message.toLowerCase().includes('status')){
+      const fixed=await repairStatusField(fields);
+      if(fixed){await gFetch(`/sites/${spSiteId}/lists/${spListId}/items/${spId}/fields`,{method:'PATCH',body:JSON.stringify(fixed)});return;}
+    }
+    throw e;
+  }
+}
+async function repairStatusField(fields){
+  try{
+    const cols=await gFetch(`/sites/${spSiteId}/lists/${spListId}/columns?$select=name,displayName`);
+    const sc=(cols.value||[]).find(c=>c.displayName.toLowerCase().includes('status')||c.name.toLowerCase().includes('status'));
+    if(!sc)return null;
+    if(sc.name===CFG.col.status)return null;
+    const wrong=CFG.col.status;
+    CFG.col.status=sc.name;
+    localStorage.setItem(LS+'col-status',sc.name);
+    showToast('✅ Kolom Status diperbaiki: '+sc.name,'ok');
+    const fixed={};
+    Object.entries(fields).forEach(([k,v])=>{fixed[k===wrong?sc.name:k]=v;});
+    return fixed;
+  }catch{return null;}
+}
+async function spDeleteItem(spId){await ensureSpIds();await gFetch(`/sites/${spSiteId}/lists/${spListId}/items/${spId}`,{method:'DELETE'});}
+async function spGetColumns(){await ensureSpIds();const r=await gFetch(`/sites/${spSiteId}/lists/${spListId}/columns?$select=name,displayName,hidden`);return(r.value||[]).filter(c=>!c.hidden);}
+
+/* ── Data mapping ── */
+const isoToDate=v=>v?v.slice(0,10):'';
+const dateToIso=v=>v?v+'T00:00:00Z':null;
+
+function spToLocal(item){
+  const f=item.fields||{},c=CFG.col;
+  const jr=f[c.jenisServis]||'';
+  return{
+    id:f[c.wsId]||`SP-${item.id}`,_spId:item.id,
+    noPolisi:f[c.noPolisi]||'',namaPemilik:f[c.namaPemilik]||'',noHp:f[c.noHp]||'',
+    jenisKendaraan:f[c.jenisKendaraan]||'',kmKendaraan:Number(f[c.kmKendaraan]||0),
+    tipeServis:f[c.tipeServis]||'Berkala',
+    jenisServis:Array.isArray(jr)?jr:jr.split('|').filter(Boolean),
+    keluhanCustomer:f[c.keluhanCustomer]||'',hasilDiagnosa:f[c.hasilDiagnosa]||'',
+    mekanikPJ:f[c.mekanikPJ]||'',tglMasuk:isoToDate(f[c.tglMasuk]),
+    estSelesai:isoToDate(f[c.estSelesai]),estWaktu:f[c.estWaktu]||'',
+    partDibutuhkan:f[c.partDibutuhkan]||'',tipeCustomer:f[c.tipeCustomer]||'Umum',
+    namaAsuransi:f[c.namaAsuransi]||'',noKlaim:f[c.noKlaim]||'',
+    status:f[c.status]||'Antrian',biayaJasa:Number(f[c.biayaJasa]||0),
+    biayaPart:Number(f[c.biayaPart]||0),totalBiaya:Number(f[c.totalBiaya]||0),
+    statusBayar:f[c.statusBayar]||'Belum Bayar',
+    tglMulaiKerja:isoToDate(f[c.tglMulaiKerja]),tglSelesaiAktual:isoToDate(f[c.tglSelesaiAktual]),
+    catatan:f[c.catatan]||''
+  };
+}
+function localToSp(d){
+  const c=CFG.col,fields={},set=(col,val)=>{if(val!==undefined)fields[col]=val;};
+  set(c.noPolisi,d.noPolisi);set(c.namaPemilik,d.namaPemilik);set(c.noHp,d.noHp);
+  set(c.jenisKendaraan,d.jenisKendaraan);
+  if(d.kmKendaraan!==undefined)fields[c.kmKendaraan]=Number(d.kmKendaraan)||0;
+  set(c.tipeServis,d.tipeServis);
+  if(d.jenisServis!==undefined)fields[c.jenisServis]=Array.isArray(d.jenisServis)?d.jenisServis.join('|'):d.jenisServis;
+  set(c.keluhanCustomer,d.keluhanCustomer);set(c.hasilDiagnosa,d.hasilDiagnosa);
+  set(c.mekanikPJ,d.mekanikPJ);
+  if(d.tglMasuk!==undefined)fields[c.tglMasuk]=dateToIso(d.tglMasuk);
+  if(d.estSelesai!==undefined)fields[c.estSelesai]=dateToIso(d.estSelesai);
+  set(c.estWaktu,d.estWaktu);set(c.partDibutuhkan,d.partDibutuhkan);
+  set(c.tipeCustomer,d.tipeCustomer);set(c.namaAsuransi,d.namaAsuransi);set(c.noKlaim,d.noKlaim);
+  set(c.status,d.status);
+  if(d.biayaJasa!==undefined)fields[c.biayaJasa]=Number(d.biayaJasa)||0;
+  if(d.biayaPart!==undefined)fields[c.biayaPart]=Number(d.biayaPart)||0;
+  if(d.totalBiaya!==undefined)fields[c.totalBiaya]=Number(d.totalBiaya)||0;
+  set(c.statusBayar,d.statusBayar);
+  if(d.tglMulaiKerja!==undefined)fields[c.tglMulaiKerja]=dateToIso(d.tglMulaiKerja);
+  if(d.tglSelesaiAktual!==undefined)fields[c.tglSelesaiAktual]=dateToIso(d.tglSelesaiAktual);
+  set(c.catatan,d.catatan);
+  return fields;
+}
+
+let units=[];
+async function loadUnits(){
+  setSyncStatus('loading');
+  try{const items=await spGetAllItems();units=items.map(spToLocal);populateFilters();render();renderMekTab();setSyncStatus('ok');}
+  catch(e){setSyncStatus('err');showToast('❌ Gagal memuat data: '+e.message,'err');console.error(e);}
+}
+async function manualSync(){spSiteId=null;spListId=null;await loadUnits();}
+function setSyncStatus(s){
+  const sp=document.getElementById('syncSpinner'),ts=document.getElementById('abLastSync');
+  if(s==='loading')sp.style.display='inline';
+  else{sp.style.display='none';const n=new Date();ts.textContent=`· Sync: ${n.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}`;}
+}
+
+/* ══════════════════════════════════════════════════════
+   SETUP WIZARD
+   ══════════════════════════════════════════════════════ */
+function openSetupModal(){
+  CFG=loadConfig();
+  document.getElementById('s_tenantId').value=CFG.tenantId;
+  document.getElementById('s_clientId').value=CFG.clientId;
+  document.getElementById('s_siteUrl').value=CFG.siteUrl;
+  document.getElementById('s_listName').value=CFG.listName;
+  document.getElementById('s_redirectUri').value=window.location.href.split('?')[0].split('#')[0];
+  buildColMapUI(null);showStep(0);
+  document.getElementById('setupOverlay').classList.add('open');
+}
+function closeSetupModal(){document.getElementById('setupOverlay').classList.remove('open');}
+function showStep(n){
+  document.querySelectorAll('.setup-step').forEach((el,i)=>el.classList.toggle('active',i===n));
+  document.querySelectorAll('.step-dot').forEach((el,i)=>el.classList.toggle('done',i<=n));
+}
+function setupNext(cur){
+  if(cur===0){const t=document.getElementById('s_tenantId').value.trim(),c=document.getElementById('s_clientId').value.trim();if(!t||!c){showToast('Tenant ID & Client ID wajib diisi','err');return;}localStorage.setItem(LS+'tenantId',t);localStorage.setItem(LS+'clientId',c);CFG.tenantId=t;CFG.clientId=c;}
+  if(cur===1){const s=document.getElementById('s_siteUrl').value.trim(),l=document.getElementById('s_listName').value.trim();if(!s||!l){showToast('Site URL & nama list wajib diisi','err');return;}localStorage.setItem(LS+'siteUrl',s);localStorage.setItem(LS+'listName',l);CFG.siteUrl=s;CFG.listName=l;}
+  showStep(cur+1);
+}
+function setupPrev(cur){showStep(cur-1);}
+function buildColMapUI(spCols){
+  const wrap=document.getElementById('colMapList');
+  wrap.innerHTML=FIELD_META.map(f=>{
+    const cur=CFG.col[f.key]||f.default;
+    if(spCols){const opts=spCols.map(c=>`<option value="${c.name}" ${c.name===cur?'selected':''}>${c.displayName} (${c.name})</option>`).join('');return `<div class="col-row"><span class="cl">${f.label}</span><select onchange="CFG.col['${f.key}']=this.value"><option value="${cur}" selected>${cur}</option>${opts}</select></div>`;}
+    return `<div class="col-row"><span class="cl">${f.label}</span><input value="${cur}" onchange="CFG.col['${f.key}']=this.value" style="font-size:12px;border:1px solid var(--border);border-radius:6px;padding:4px 6px;width:100%;"></div>`;
+  }).join('');
+}
+async function detectColumns(){
+  if(!accessToken){showToast('Masuk dulu sebelum deteksi kolom','err');return;}
+  document.getElementById('detectColBtn').textContent='…Mendeteksi';
+  try{CFG.siteUrl=document.getElementById('s_siteUrl').value.trim();CFG.listName=document.getElementById('s_listName').value.trim();spSiteId=null;spListId=null;const cols=await spGetColumns();buildColMapUI(cols);showToast('✅ '+cols.length+' kolom terdeteksi','ok');}
+  catch(e){showToast('❌ '+e.message,'err');}
+  document.getElementById('detectColBtn').textContent='🔍 Deteksi Otomatis';
+}
+function saveSetup(){
+  FIELD_META.forEach(f=>localStorage.setItem(LS+'col-'+f.key,CFG.col[f.key]||f.default));
+  localStorage.setItem(LS+'siteUrl',CFG.siteUrl);localStorage.setItem(LS+'listName',CFG.listName);
+  CFG=loadConfig();spSiteId=null;spListId=null;closeSetupModal();
+  showToast('✅ Pengaturan disimpan.','ok');setTimeout(()=>initMsal(),500);
+}
+
+/* ══════════════════════════════════════════════════════
+   CONSTANTS & HELPERS
+   ══════════════════════════════════════════════════════ */
+const JENIS_SERVIS=['Tune Up','Ganti Oli Mesin','Ganti Filter Udara','Ganti Filter Oli','Overhaul Mesin','Perbaikan Transmisi','Perbaikan Kopling','Perbaikan Rem','Suspensi / Kaki-kaki','Kelistrikan','Perbaikan AC','Ganti Belt','Penggantian Aki','Lainnya'];
+const MEKANIK_LIST=['Budi Santoso','Andi Wijaya','Fajar Rahman','Hendra Kusuma','Rizky Pratama'];
+const ASURANSI_LIST=['Jasa Raharja','Adira Insurance','Asuransi Astra','Jasindo','MAG Mutualplus','AXA Mandiri','Sinarmas Msig','Tokio Marine','Tugu Insurance','Sompo Insurance'];
+const MEKANIK_KEAHLIAN={'Budi Santoso':['Tune Up','Ganti Oli Mesin','Ganti Filter Oli'],'Andi Wijaya':['Tune Up','Perbaikan AC','Kelistrikan'],'Fajar Rahman':['Ganti Filter Oli','Perbaikan Kopling','Ganti Belt','Penggantian Aki'],'Hendra Kusuma':['Overhaul Mesin','Perbaikan Transmisi'],'Rizky Pratama':['Perbaikan Transmisi','Perbaikan Rem','Suspensi / Kaki-kaki']};
+const COLUMNS=['Antrian','Dikerjakan','Menunggu Part','Selesai'];
+const COL_DOT={Antrian:'antrian',Dikerjakan:'kerja','Menunggu Part':'tunggu',Selesai:'selesai'};
+const COL_CLS={Antrian:'','Dikerjakan':'c-kerja','Menunggu Part':'c-tunggu','Selesai':'c-selesai'};
+
+let editingId=null,pendingJS=new Set();
+const fmtRp=n=>'Rp '+Number(n||0).toLocaleString('id-ID');
+const fmtKm=n=>n?Number(n).toLocaleString('id-ID')+' km':'-';
+function fmtDate(d){if(!d)return '-';const dt=new Date(d+'T00:00:00');return isNaN(dt)?d:dt.toLocaleDateString('id-ID',{day:'2-digit',month:'short'});}
+function daysBetween(a,b){if(!a||!b)return null;const d1=new Date(a+'T00:00:00'),d2=new Date(b+'T00:00:00');return isNaN(d1)||isNaN(d2)?null:Math.round((d2-d1)/86400000);}
+function todayStr(){return new Date().toISOString().slice(0,10);}
+function isLate(u){if(u.status==='Selesai'||!u.estSelesai)return false;return new Date(u.estSelesai+'T00:00:00')<new Date(todayStr()+'T00:00:00');}
+let _nxt=0;
+function nextId(){let max=_nxt;units.forEach(u=>{const m=/WS-(\d+)/.exec(u.id);if(m)max=Math.max(max,parseInt(m[1],10));});_nxt=max+1;return 'WS-'+String(_nxt).padStart(3,'0');}
+function showToast(msg,type=''){const t=document.getElementById('toast');t.textContent=msg;t.className=type;t.style.display='block';setTimeout(()=>t.style.display='none',4500);}
+const bayarCls=s=>s==='Lunas'?'chip lunas':s==='DP'?'chip dp':'chip belum';
+
+/* ══════════════════════════════════════════════════════
+   RENDER
+   ══════════════════════════════════════════════════════ */
+function populateFilters(){
+  const mSet=new Set(units.map(u=>u.mekanikPJ).filter(Boolean));
+  document.getElementById('filterMekanik').innerHTML='<option value="">Semua mekanik</option>'+[...mSet].sort().map(m=>`<option>${m}</option>`).join('');
+  document.getElementById('filterJenis').innerHTML='<option value="">Semua jenis servis</option>'+JENIS_SERVIS.map(j=>`<option>${j}</option>`).join('');
+}
+function renderStats(){
+  const cnt={};COLUMNS.forEach(c=>cnt[c]=units.filter(u=>u.status===c).length);
+  const revSel=units.filter(u=>u.status==='Selesai').reduce((s,u)=>s+u.totalBiaya,0);
+  const pot=units.filter(u=>u.status!=='Selesai').reduce((s,u)=>s+u.totalBiaya,0);
+  const lunas=units.filter(u=>u.statusBayar==='Lunas').reduce((s,u)=>s+u.totalBiaya,0);
+  document.getElementById('statsRow').innerHTML=`
+    <div class="stat-card"><div class="s-label">Total Unit</div><div class="s-value">${units.length}</div></div>
+    <div class="stat-card sc-antrian"><div class="s-label">Antrian</div><div class="s-value">${cnt['Antrian']}</div></div>
+    <div class="stat-card sc-kerja"><div class="s-label">Dikerjakan</div><div class="s-value">${cnt['Dikerjakan']}</div></div>
+    <div class="stat-card sc-tunggu"><div class="s-label">Menunggu Part</div><div class="s-value">${cnt['Menunggu Part']}</div></div>
+    <div class="stat-card sc-selesai"><div class="s-label">Selesai</div><div class="s-value">${cnt['Selesai']}</div></div>`;
+  document.getElementById('financeRow').innerHTML=`
+    <div class="stat-card sc-rev"><div class="s-label">Pendapatan (Selesai)</div><div class="s-value sm">${fmtRp(revSel)}</div></div>
+    <div class="stat-card sc-pot"><div class="s-label">Nilai Pending</div><div class="s-value sm">${fmtRp(pot)}</div></div>
+    <div class="stat-card sc-lunas"><div class="s-label">Sudah Lunas</div><div class="s-value sm">${fmtRp(lunas)}</div></div>`;
+}
+function getFiltered(){
+  const mek=document.getElementById('filterMekanik').value;
+  const tipe=document.getElementById('filterTipe').value;
+  const js=document.getElementById('filterJenis').value;
+  const q=document.getElementById('filterSearch').value.trim().toLowerCase();
+  return units.filter(u=>{
+    if(mek&&u.mekanikPJ!==mek)return false;
+    if(tipe&&u.tipeServis!==tipe)return false;
+    if(js&&!(u.jenisServis||[]).includes(js))return false;
+    if(q&&!(u.noPolisi.toLowerCase().includes(q)||u.namaPemilik.toLowerCase().includes(q)||u.jenisKendaraan.toLowerCase().includes(q)))return false;
+    return true;
+  });
+}
+function cardActions(u){
+  const btn=(lbl,cls,st)=>`<button class="${cls}" onclick="advance(event,'${u._spId}','${st}')">${lbl}</button>`;
+  if(u.status==='Antrian')return btn('▶ Mulai Kerja','ca-go','Dikerjakan');
+  if(u.status==='Dikerjakan')return btn('⏳ Tunggu Part','ca-wait','Menunggu Part')+btn('✓ Selesai','ca-go','Selesai');
+  if(u.status==='Menunggu Part')return btn('▶ Lanjutkan','ca-go','Dikerjakan');
+  if(u.status==='Selesai')return btn('↺ Buka Kembali','ca-back','Dikerjakan');
+  return '';
+}
+function renderCard(u){
+  const late=isLate(u);
+  const tipeCls=u.tipeServis==='Berkala'?'berkala':'insidental';
+  const asuBadge=u.tipeCustomer==='Asuransi'?`<span class="badge-asu">🛡 ${u.namaAsuransi||'Asuransi'}</span>`:'';
+  let dateStr='';
+  if(u.status==='Selesai'){const d=daysBetween(u.tglMulaiKerja,u.tglSelesaiAktual);dateStr=`${fmtDate(u.tglMulaiKerja)} → <strong>${fmtDate(u.tglSelesaiAktual)}</strong>${d!=null?` · ${d} hari`:''}`;}
+  else{dateStr=`${fmtDate(u.tglMasuk)} → <strong>${fmtDate(u.estSelesai)}</strong>${u.estWaktu?' · '+u.estWaktu:''}`;}
+  return `
+  <div class="card ${COL_CLS[u.status]||''}" onclick="openEditModal('${u._spId}')">
+    <div class="c-top">
+      <div><div class="c-plate">${u.noPolisi}</div><div class="c-owner">${u.namaPemilik}</div><div class="c-vehicle">${u.jenisKendaraan||''}${u.kmKendaraan?' · '+fmtKm(u.kmKendaraan):''}</div></div>
+      <div class="c-badges">${late?'<span class="badge-late">⚠ Terlambat</span>':''}<span class="badge-tipe ${tipeCls}">${u.tipeServis}</span>${asuBadge}</div>
+    </div>
+    <div class="chips">${(u.jenisServis||[]).slice(0,3).map(j=>`<span class="chip">${j}</span>`).join('')}${(u.jenisServis||[]).length>3?`<span class="chip">+${u.jenisServis.length-3}</span>`:''}</div>
+    <div class="c-meta">
+      <div class="c-meta-row"><span class="ico">👨‍🔧</span>${u.mekanikPJ||'<em style="color:var(--muted)">Belum ditugaskan</em>'}</div>
+      <div class="c-meta-row"><span class="ico">📅</span>${dateStr}</div>
+      ${u.keluhanCustomer?`<div class="c-meta-row c-keluhan"><span class="ico">💬</span>${u.keluhanCustomer.slice(0,65)}${u.keluhanCustomer.length>65?'…':''}</div>`:''}
+    </div>
+    <div class="c-price"><span>${u.totalBiaya?fmtRp(u.totalBiaya):'<span style="color:var(--muted);font-weight:400;font-size:12px">Estimasi belum diisi</span>'}</span><span class="${bayarCls(u.statusBayar)}">${u.statusBayar}</span></div>
+    ${u.catatan?`<div class="c-note">📝 ${u.catatan.slice(0,65)}${u.catatan.length>65?'…':''}</div>`:''}
+    <div class="c-actions" onclick="event.stopPropagation()">
+      ${cardActions(u)}
+      <button class="ca-edit" onclick="openEditModal('${u._spId}')" title="Edit">✎</button>
+      <button class="ca-del" onclick="confirmDelete('${u._spId}')" title="Hapus">🗑</button>
+    </div>
+  </div>`;
+}
+function renderBoard(){
+  const filtered=getFiltered();
+  document.getElementById('board').innerHTML=COLUMNS.map(col=>{
+    const items=filtered.filter(u=>u.status===col);
+    return `<div class="column"><div class="col-head"><span class="sdot ${COL_DOT[col]}"></span>${col}<span class="col-count">${items.length}</span></div><div class="cards">${items.length?items.map(renderCard).join(''):'<div class="empty-col">Tidak ada unit</div>'}</div></div>`;
+  }).join('');
+}
+function render(){renderStats();renderBoard();}
+
+/* ── CRUD ACTIONS ── */
+async function advance(ev,spId,newStatus){
+  ev.stopPropagation();
+  const u=units.find(x=>x._spId===spId);if(!u)return;
+  const upd={status:newStatus};
+  if(newStatus==='Dikerjakan'&&!u.tglMulaiKerja)upd.tglMulaiKerja=todayStr();
+  if(newStatus==='Selesai')upd.tglSelesaiAktual=todayStr();
+  if(newStatus!=='Selesai')upd.tglSelesaiAktual='';
+  Object.assign(u,upd);render();
+  try{await spUpdateItem(spId,upd);showToast('✅ Status → "'+newStatus+'"','ok');}
+  catch(e){showToast('❌ Gagal: '+e.message,'err');await loadUnits();}
+}
+async function confirmDelete(spId){
+  const u=units.find(x=>x._spId===spId);
+  if(!confirm(`Hapus unit "${u?.noPolisi||spId}"?\nData akan dihapus dari SharePoint.`))return;
+  units=units.filter(x=>x._spId!==spId);render();
+  try{await spDeleteItem(spId);showToast('🗑 Unit dihapus','ok');}
+  catch(e){showToast('❌ Gagal hapus: '+e.message,'err');await loadUnits();}
+}
+
+/* ══════════════════════════════════════════════════════
+   MODAL
+   ══════════════════════════════════════════════════════ */
+function calcTotal(){const j=Number(document.getElementById('f_biayaJasa').value)||0,p=Number(document.getElementById('f_biayaPart').value)||0;document.getElementById('f_totalBiaya').value=j+p||'';}
+function toggleAsuransi(){const a=document.getElementById('f_tipeCustomer').value==='Asuransi';document.getElementById('asuransiField').style.opacity=a?'1':'0.4';document.getElementById('klaimField').style.opacity=a?'1':'0.4';}
+function buildDatalist(){
+  document.getElementById('mekanikList').innerHTML=MEKANIK_LIST.map(m=>`<option value="${m}">`).join('');
+  document.getElementById('asuransiList').innerHTML=ASURANSI_LIST.map(a=>`<option value="${a}">`).join('');
+}
+function renderJSChips(){document.getElementById('f_jenisServisChips').innerHTML=JENIS_SERVIS.map(j=>`<button type="button" class="${pendingJS.has(j)?'sel':''}" onclick="tJS('${j}')">${j}</button>`).join('');}
+function tJS(j){pendingJS.has(j)?pendingJS.delete(j):pendingJS.add(j);renderJSChips();}
+
+function clearForm(){
+  ['noPolisi','namaPemilik','noHp','jenisKendaraan','mekanikPJ','estWaktu','partDibutuhkan','namaAsuransi','noKlaim','catatan','keluhanCustomer','hasilDiagnosa'].forEach(k=>document.getElementById('f_'+k).value='');
+  ['f_kmKendaraan','f_biayaJasa','f_biayaPart','f_totalBiaya'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f_tipeServis').value='Berkala';
+  document.getElementById('f_tglMasuk').value=todayStr();
+  ['f_estSelesai','f_tglMulaiKerja','f_tglSelesaiAktual'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f_status').value='Antrian';
+  document.getElementById('f_statusBayar').value='Belum Bayar';
+  document.getElementById('f_tipeCustomer').value='Umum';
+  toggleAsuransi();
+}
+function openAddModal(){editingId=null;pendingJS=new Set();document.getElementById('modalTitle').textContent='Tambah Unit Servis';document.getElementById('modalSub').textContent='';clearForm();renderJSChips();buildDatalist();document.getElementById('overlay').classList.add('open');}
+function openEditModal(spId){
+  const u=units.find(x=>x._spId===spId);if(!u)return;
+  editingId=spId;pendingJS=new Set(u.jenisServis||[]);
+  document.getElementById('modalTitle').textContent=`Edit Unit — ${u.id}`;
+  document.getElementById('modalSub').textContent=`${u.noPolisi} · ${u.namaPemilik}`;
+  const sv=(id,val)=>{document.getElementById('f_'+id).value=val||'';};
+  sv('noPolisi',u.noPolisi);sv('namaPemilik',u.namaPemilik);sv('noHp',u.noHp);sv('jenisKendaraan',u.jenisKendaraan);
+  document.getElementById('f_kmKendaraan').value=u.kmKendaraan||'';
+  document.getElementById('f_tipeServis').value=u.tipeServis||'Berkala';
+  sv('keluhanCustomer',u.keluhanCustomer);sv('hasilDiagnosa',u.hasilDiagnosa);
+  sv('mekanikPJ',u.mekanikPJ);sv('estWaktu',u.estWaktu);
+  sv('tglMasuk',u.tglMasuk);sv('estSelesai',u.estSelesai);
+  document.getElementById('f_status').value=u.status||'Antrian';
+  sv('partDibutuhkan',u.partDibutuhkan);
+  document.getElementById('f_tipeCustomer').value=u.tipeCustomer||'Umum';
+  sv('namaAsuransi',u.namaAsuransi);sv('noKlaim',u.noKlaim);
+  document.getElementById('f_biayaJasa').value=u.biayaJasa||'';
+  document.getElementById('f_biayaPart').value=u.biayaPart||'';
+  document.getElementById('f_totalBiaya').value=u.totalBiaya||'';
+  document.getElementById('f_statusBayar').value=u.statusBayar||'Belum Bayar';
+  sv('tglMulaiKerja',u.tglMulaiKerja);sv('tglSelesaiAktual',u.tglSelesaiAktual);sv('catatan',u.catatan);
+  toggleAsuransi();renderJSChips();buildDatalist();
+  document.getElementById('overlay').classList.add('open');
+}
+function closeModal(){document.getElementById('overlay').classList.remove('open');}
+async function saveUnit(){
+  const noPolisi=document.getElementById('f_noPolisi').value.trim();
+  const namaPemilik=document.getElementById('f_namaPemilik').value.trim();
+  if(!noPolisi||!namaPemilik){alert('No Polisi dan Nama Pemilik wajib diisi.');return;}
+  const bj=Number(document.getElementById('f_biayaJasa').value)||0;
+  const bp=Number(document.getElementById('f_biayaPart').value)||0;
+  const bt=Number(document.getElementById('f_totalBiaya').value)||bj+bp;
+  const data={
+    noPolisi,namaPemilik,noHp:document.getElementById('f_noHp').value.trim(),
+    jenisKendaraan:document.getElementById('f_jenisKendaraan').value.trim(),
+    kmKendaraan:Number(document.getElementById('f_kmKendaraan').value)||0,
+    tipeServis:document.getElementById('f_tipeServis').value,
+    jenisServis:[...pendingJS],
+    keluhanCustomer:document.getElementById('f_keluhanCustomer').value.trim(),
+    hasilDiagnosa:document.getElementById('f_hasilDiagnosa').value.trim(),
+    mekanikPJ:document.getElementById('f_mekanikPJ').value.trim(),
+    estWaktu:document.getElementById('f_estWaktu').value.trim(),
+    tglMasuk:document.getElementById('f_tglMasuk').value,
+    estSelesai:document.getElementById('f_estSelesai').value,
+    status:document.getElementById('f_status').value,
+    partDibutuhkan:document.getElementById('f_partDibutuhkan').value.trim(),
+    tipeCustomer:document.getElementById('f_tipeCustomer').value,
+    namaAsuransi:document.getElementById('f_namaAsuransi').value.trim(),
+    noKlaim:document.getElementById('f_noKlaim').value.trim(),
+    biayaJasa:bj,biayaPart:bp,totalBiaya:bt,
+    statusBayar:document.getElementById('f_statusBayar').value,
+    tglMulaiKerja:document.getElementById('f_tglMulaiKerja').value,
+    tglSelesaiAktual:document.getElementById('f_tglSelesaiAktual').value,
+    catatan:document.getElementById('f_catatan').value.trim()
+  };
+  closeModal();
+  try{
+    if(editingId){await spUpdateItem(editingId,data);showToast('✅ Unit diperbarui','ok');}
+    else{await spCreateItem(data);showToast('✅ Unit baru tersimpan ke SharePoint','ok');}
+    await loadUnits();
+  }catch(e){showToast('❌ Gagal simpan: '+e.message,'err');console.error(e);}
+}
+
+/* ══════════════════════════════════════════════════════
+   TAB: REKAP BULANAN
+   ══════════════════════════════════════════════════════ */
+function switchTab(tab){
+  const tabIds={board:'Board',recap:'Recap',mek:'Mek'};
+  Object.keys(tabIds).forEach(t=>{
+    document.getElementById('tab'+tabIds[t]).classList.toggle('active',t===tab);
+    document.getElementById(t+'View').style.display=t===tab?'':'none';
+  });
+  if(tab==='recap'){populateRecapMonths();renderRecap();}
+  if(tab==='mek')renderMekTab();
+}
+const monthKey=d=>d?d.slice(0,7):null;
+function monthLabel(k){const[y,m]=k.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'});}
+function populateRecapMonths(){
+  const keys=new Set();
+  units.forEach(u=>{if(u.tglMasuk)keys.add(monthKey(u.tglMasuk));if(u.tglSelesaiAktual)keys.add(monthKey(u.tglSelesaiAktual));});
+  if(!keys.size)keys.add(monthKey(todayStr()));
+  const sorted=[...keys].sort().reverse();
+  const sel=document.getElementById('recapMonth');const prev=sel.value;
+  sel.innerHTML=sorted.map(k=>`<option value="${k}">${monthLabel(k)}</option>`).join('');
+  if(sorted.includes(prev))sel.value=prev;
+}
+function renderRecap(){
+  const key=document.getElementById('recapMonth').value;if(!key)return;
+  const masuk=units.filter(u=>monthKey(u.tglMasuk)===key);
+  const selesai=units.filter(u=>u.status==='Selesai'&&monthKey(u.tglSelesaiAktual)===key);
+  const rev=selesai.reduce((s,u)=>s+u.totalBiaya,0);
+  const pot=masuk.filter(u=>u.status!=='Selesai').reduce((s,u)=>s+u.totalBiaya,0);
+  const lunas=masuk.filter(u=>u.statusBayar==='Lunas').reduce((s,u)=>s+u.totalBiaya,0);
+  const durs=selesai.map(u=>daysBetween(u.tglMulaiKerja,u.tglSelesaiAktual)).filter(d=>d!=null);
+  const avg=durs.length?(durs.reduce((a,b)=>a+b,0)/durs.length).toFixed(1):'-';
+  document.getElementById('recapStats').innerHTML=`
+    <div class="stat-card"><div class="s-label">Unit Masuk</div><div class="s-value">${masuk.length}</div></div>
+    <div class="stat-card sc-selesai"><div class="s-label">Unit Selesai</div><div class="s-value">${selesai.length}</div></div>
+    <div class="stat-card"><div class="s-label">Rata-rata Durasi</div><div class="s-value">${avg}${avg!=='-'?' hr':''}</div></div>
+    <div class="stat-card sc-tunggu"><div class="s-label">Masih Proses</div><div class="s-value">${masuk.filter(u=>u.status!=='Selesai').length}</div></div>`;
+  document.getElementById('recapFinance').innerHTML=`
+    <div class="stat-card sc-rev"><div class="s-label">Pendapatan Selesai</div><div class="s-value sm">${fmtRp(rev)}</div></div>
+    <div class="stat-card sc-pot"><div class="s-label">Potensi Belum Selesai</div><div class="s-value sm">${fmtRp(pot)}</div></div>
+    <div class="stat-card sc-lunas"><div class="s-label">Sudah Lunas</div><div class="s-value sm">${fmtRp(lunas)}</div></div>`;
+  const jc={};masuk.forEach(u=>(u.jenisServis||[]).forEach(j=>jc[j]=(jc[j]||0)+1));
+  document.getElementById('recapServisTable').innerHTML='<tr><th>Jenis Servis</th><th>Unit</th></tr>'+
+    (JENIS_SERVIS.filter(j=>jc[j]).map(j=>`<tr><td>${j}</td><td class="num">${jc[j]}</td></tr>`).join('')||'<tr><td colspan="2" style="text-align:center;color:var(--muted)">Tidak ada data</td></tr>');
+  const mm={};masuk.forEach(u=>{const m=u.mekanikPJ||'Belum';if(!mm[m])mm[m]={u:0,p:0};mm[m].u++;});
+  selesai.forEach(u=>{const m=u.mekanikPJ||'Belum';if(!mm[m])mm[m]={u:0,p:0};mm[m].p+=u.totalBiaya;});
+  document.getElementById('recapMekanikTable').innerHTML='<tr><th>Mekanik</th><th>Unit</th><th>Total Biaya</th></tr>'+
+    (Object.keys(mm).map(m=>`<tr><td>${m}</td><td class="num">${mm[m].u}</td><td class="num">${fmtRp(mm[m].p)}</td></tr>`).join('')||'<tr><td colspan="3" style="text-align:center;color:var(--muted)">Tidak ada data</td></tr>');
+}
+
+/* ══════════════════════════════════════════════════════
+   TAB: MEKANIK
+   ══════════════════════════════════════════════════════ */
+function renderMekTab(){
+  const allMek=[...new Set([...MEKANIK_LIST,...units.map(u=>u.mekanikPJ).filter(Boolean)])];
+  document.getElementById('mekGrid').innerHTML=allMek.map(mek=>{
+    const uMek=units.filter(u=>u.mekanikPJ===mek);
+    const aktif=uMek.filter(u=>u.status!=='Selesai').length;
+    const sel=uMek.filter(u=>u.status==='Selesai').length;
+    const tot=uMek.filter(u=>u.status==='Selesai').reduce((s,u)=>s+u.totalBiaya,0);
+    const keahlian=MEKANIK_KEAHLIAN[mek]||[];
+    return `<div class="mek-card">
+      <div class="mek-name">👨‍🔧 ${mek}</div>
+      <div class="mek-stats">
+        <div class="mek-stat"><div class="sv" style="color:var(--blue)">${aktif}</div><div class="sl">Aktif</div></div>
+        <div class="mek-stat"><div class="sv" style="color:var(--green)">${sel}</div><div class="sl">Selesai</div></div>
+        <div class="mek-stat"><div class="sv" style="color:var(--amber-dark);font-size:13px">${fmtRp(tot)}</div><div class="sl">Total</div></div>
+      </div>
+      ${keahlian.length?`<div class="mek-tags">${keahlian.map(k=>`<span>${k}</span>`).join('')}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+/* ══════════════════════════════════════════════════════
+   EXPORT EXCEL
+   ══════════════════════════════════════════════════════ */
+function exportExcel(){
+  if(!window.XLSX){ showToast('❌ Library SheetJS belum siap','err'); return; }
+  if(!units.length){ showToast('⚠️ Belum ada data untuk diekspor','err'); return; }
+  const STAGES = ['Antrian','Dikerjakan','Menunggu Part','Selesai'];
+
+  /* Sheet 1: Data Workshop */
+  const headers = [
+    'WS ID','No Polisi','Nama Pemilik','No HP','Jenis Kendaraan',
+    'KM Kendaraan','Tipe Servis','Jenis Servis','Keluhan Customer','Hasil Diagnosa',
+    'Mekanik PJ','Tgl Masuk','Est. Selesai','Est. Waktu','Part Dibutuhkan',
+    'Tipe Customer','Nama Asuransi','No Klaim','Status',
+    'Biaya Jasa (Rp)','Biaya Part (Rp)','Total Biaya (Rp)','Status Bayar',
+    'Tgl Mulai Kerja','Tgl Selesai Aktual','Catatan'
+  ];
+  const rows = units.map(u => [
+    u.id||'', u.noPolisi||'', u.namaPemilik||'', u.noHp||'',
+    u.jenisKendaraan||'', u.kmKendaraan||'', u.tipeServis||'', u.jenisServis||'',
+    u.keluhanCustomer||'', u.hasilDiagnosa||'', u.mekanikPJ||'',
+    u.tglMasuk||'', u.estSelesai||'', u.estWaktu||'', u.partDibutuhkan||'',
+    u.tipeCustomer||'', u.namaAsuransi||'', u.noKlaim||'', u.status||'',
+    u.biayaJasa||0, u.biayaPart||0, u.totalBiaya||0, u.statusBayar||'',
+    u.tglMulaiKerja||'', u.tglSelesaiAktual||'', u.catatan||''
+  ]);
+  const ws1 = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  const hdrStyle = {font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'1A4731'}},alignment:{horizontal:'center',wrapText:true}};
+  headers.forEach((_,i)=>{
+    const c = XLSX.utils.encode_cell({r:0,c:i});
+    if(ws1[c]) ws1[c].s = hdrStyle;
+  });
+  /* Currency format: BiayaJasa(19), BiayaPart(20), TotalBiaya(21) */
+  [19,20,21].forEach(ci => {
+    rows.forEach((_,ri)=>{
+      const c = XLSX.utils.encode_cell({r:ri+1,c:ci});
+      if(ws1[c]) ws1[c].z = '#,##0';
+    });
+  });
+  ws1['!cols'] = [
+    {wch:12},{wch:12},{wch:20},{wch:14},{wch:18},
+    {wch:12},{wch:16},{wch:18},{wch:28},{wch:28},
+    {wch:18},{wch:12},{wch:12},{wch:12},{wch:25},
+    {wch:14},{wch:18},{wch:14},{wch:16},
+    {wch:16},{wch:16},{wch:16},{wch:14},
+    {wch:14},{wch:16},{wch:30}
+  ];
+  ws1['!freeze'] = {xSplit:0,ySplit:1,topLeftCell:'A2',activePane:'bottomLeft',state:'frozen'};
+
+  /* Sheet 2: Rekap Status */
+  const s2hdr = ['Status','Jumlah Unit'];
+  const s2rows = STAGES.map(st => [st, units.filter(u=>u.status===st).length]);
+  s2rows.push(['TOTAL', units.length]);
+  const ws2 = XLSX.utils.aoa_to_sheet([s2hdr, ...s2rows]);
+  ws2['!cols'] = [{wch:22},{wch:14}];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws1, 'Data Workshop');
+  XLSX.utils.book_append_sheet(wb, ws2, 'Rekap Status');
+
+  const today = new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb, `NTB_Workshop_${today}.xlsx`);
+  showToast('✅ File Excel berhasil diunduh!','ok');
+}
+
+/* ══════════════════════════════════════════════════════
+   INIT
+   ══════════════════════════════════════════════════════ */
+window.addEventListener('load',()=>{
+  const ri=document.getElementById('s_redirectUri');
+  if(ri)ri.value=window.location.href.split('?')[0].split('#')[0];
+});
+initMsal().catch(e=>{console.error(e);showToast('❌ Error inisialisasi: '+e.message,'err');});
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NTB Dashboard — Nusantara</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f0f2f5;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;}
+  .logo{font-size:28px;font-weight:800;color:#1e293b;margin-bottom:4px;text-align:center;}
+  .sub{color:#64748b;font-size:14px;margin-bottom:40px;text-align:center;}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;max-width:640px;width:100%;}
+  .card{background:#fff;border-radius:16px;padding:28px 24px;box-shadow:0 1px 3px rgba(0,0,0,.07),0 4px 16px rgba(0,0,0,.06);text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s;border:1px solid #e8eaed;}
+  .card:hover{transform:translateY(-3px);box-shadow:0 4px 12px rgba(0,0,0,.1),0 8px 32px rgba(0,0,0,.08);}
+  .icon{font-size:36px;margin-bottom:12px;}
+  .name{font-size:16px;font-weight:700;color:#1e293b;margin-bottom:4px;}
+  .desc{font-size:12.5px;color:#64748b;line-height:1.5;}
+  .badge{display:inline-block;margin-top:10px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;}
+  .jok .badge{background:#eaf0fe;color:#2f5fdc;}
+  .ws .badge{background:#e9f7ef;color:#15803d;}
+  .br .badge{background:#fde9e9;color:#b91c1c;}
+  .shw .badge{background:#fef3e0;color:#b45309;}
+  footer{margin-top:40px;font-size:12px;color:#94a3b8;text-align:center;}
+  @media(max-width:480px){.grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<div class="logo">🏢 NTB Dashboard</div>
+<div class="sub">Nusantara Timur Berlian — Sistem Manajemen Internal</div>
+
+<div class="grid">
+  <a class="card jok" href="/jok/">
+    <div class="icon">🪑</div>
+    <div class="name">JOK</div>
+    <div class="desc">Manajemen order jok & interior kendaraan · tracking per unit</div>
+    <span class="badge">NTB/JOK</span>
+  </a>
+  <a class="card ws" href="/workshop/">
+    <div class="icon">🔧</div>
+    <div class="name">Workshop Mesin</div>
+    <div class="desc">Servis mesin, ganti oli, tune-up · papan kanban mekanik</div>
+    <span class="badge">NTB/WS</span>
+  </a>
+  <a class="card br" href="/bodyrepair/">
+    <div class="icon">🔨</div>
+    <div class="name">Body Repair</div>
+    <div class="desc">Perbaikan bodi, cat, dan dempul · tracking asuransi & klaim</div>
+    <span class="badge">NTB/BR</span>
+  </a>
+  <a class="card shw" href="/showroom/">
+    <div class="icon">🚗</div>
+    <div class="name">Showroom</div>
+    <div class="desc">Manajemen unit jual-beli · pipeline penawaran & pelunasan</div>
+    <span class="badge">NTB/SHW</span>
+  </a>
+</div>
+
+<footer>© 2025 Nusantara Timur Berlian · Semua dashboard terhubung ke SharePoint</footer>
+
+</body>
+</html>

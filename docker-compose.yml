@@ -1,0 +1,20 @@
+services:
+  app:
+    image: nginx:alpine
+    container_name: dashboard-bone-app
+    restart: unless-stopped
+    volumes:
+      - ./public:/usr/share/nginx/html:ro
+    networks:
+      - local-dev
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dashboard-bone.entrypoints=websecure"
+      - "traefik.http.routers.dashboard-bone.rule=Host(`dashboard-bone.nusantaraabadijaya.com`)"
+      - "traefik.http.routers.dashboard-bone.tls.certresolver=letsencrypt"
+      - "traefik.http.services.dashboard-bone.loadbalancer.server.port=80"
+
+networks:
+  local-dev:
+    name: workspace_local-dev
+    external: true
